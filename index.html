@@ -625,12 +625,12 @@
     "use strict";
 5001508
     const MATCH_CONFIG = [
-        { id: "5001508", league: "TCMAC", totalNeeded: 34 },
-        { id: "5001318", league: "TCMAC", totalNeeded: 10 },
-        { id: "5002622", league: "KOTML", totalNeeded: 17 },
-        { id: "5001018", league: "PCL", totalNeeded: 11 },
-        { id: "5002862", league: "PCL", totalNeeded: 15 },
-        { id: "5003886", league: "1WL", totalNeeded: 30 }
+        { id: "5004086", league: "TCMAC", totalNeeded: 12 },
+        { id: "5003886", league: "1WL", totalNeeded: 30 },
+        { id: "5006502", league: "TCMAC", totalNeeded: 40 },
+        { id: "5006286", league: "TCMAC", totalNeeded: 50 },
+        { id: "5006288", league: "TCMAC", totalNeeded: 18 },
+        { id: "5006400", league: "1WL", totalNeeded: 12 }
     ];
 
     const FRIENDLY_MATCH_CONFIG = [
@@ -643,22 +643,22 @@
     ];
  
     const ARENA_CONFIG = [
-        { id: "31218918",
-          name: "Les Amigos de Bruxelles 24 Hours 3+2 Blitz Bonanz",
-          league: "Friendly",
+        { id: "31222102",
+          name: "CW Live - Q4#9",
+          league: "CW",
+          control: "5+2",
+          rated: "Rated",
+          time: 24,
+          date: "2026-11-29T03:00:00+11:00",
+          image: "https://images.chesscomfiles.com/chess-flair/chess/blitz.svg" },
+     
+        { id: "31218356",
+          name: "Black Hole Blitz",
+          league: "TVL",
           control: "3+2",
           rated: "Rated",
           time: 24,
-          date: "2026-11-28T01:00:00+11:00",
-          image: "https://images.chesscomfiles.com/chess-flair/chess/blitz.svg" },
-     
-        { id: "31216496",
-          name: "1WL 10th Oceanian Capitals",
-          league: "1WL",
-          control: "5+2",
-          rated: "Rated",
-          time: 3,
-          date: "2026-11-28T14:00:00+11:00",
+          date: "2026-11-29T11:00:00+11:00",
           image: "https://images.chesscomfiles.com/chess-flair/chess/blitz.svg" },
      
         { id: "31155328",
@@ -871,12 +871,31 @@
     leagueButton?.addEventListener("click", () => selectMatchType("league"));
     friendlyButton?.addEventListener("click", () => selectMatchType("friendly"));
 
-    function getUpcomingArenas() {
-        return ARENA_CONFIG
-            .map(config => ({ ...config, startTime: toTimestamp(config.date) }))
-            .filter(arena => arena.id && arena.name && Number.isFinite(arena.startTime) && arena.startTime > Date.now())
-            .sort((a, b) => a.startTime - b.startTime);
-    }
+    
+function getUpcomingArenas() {
+    const now = Date.now();
+
+    return ARENA_CONFIG
+        .map(config => {
+            const startTime = toTimestamp(config.date);
+            const duration = (Number(config.time) || 24) * 60 * 60 * 1000;
+
+            return {
+                ...config,
+                startTime,
+                endTime: startTime + duration
+            };
+        })
+        .filter(arena =>
+            arena.id &&
+            arena.name &&
+            Number.isFinite(arena.startTime) &&
+            Number.isFinite(arena.endTime) &&
+            arena.endTime > now
+        )
+        .sort((a, b) => a.startTime - b.startTime);
+}
+
 
     function formatCountdown(milliseconds) {
         const totalSeconds = Math.max(0, Math.floor(milliseconds / 1000));
@@ -918,27 +937,39 @@
             if (stats) stats.textContent = `${arena.control || "3+2"} ⋅ ${arena.rated || "Rated"} ⋅ ${arena.time || 24} hrs`;
             if (league) league.textContent = arena.league || "Arena";
             if (timer) {
-                timer.dataset.target = new Date(arena.startTime).toISOString();
-                timer.classList.remove("countdown-red");
-                timer.style.color = "var(--green)";
-                timer.textContent = formatCountdown(arena.startTime - Date.now());
+                const targetTime = arena.startTime > Date.now()
+    ? arena.startTime
+    : arena.endTime;
+
+timer.dataset.target = new Date(targetTime).toISOString();
+timer.classList.remove("countdown-red");
+timer.style.color = arena.startTime > Date.now()
+    ? "var(--green)"
+    : "var(--red)";
+timer.textContent = formatCountdown(targetTime - Date.now());
             }
             if (card) card.setAttribute("aria-label", `${arena.name}, ${arena.league}`);
         });
     }
 
     function updateArenaCountdowns() {
+    renderArenaCards();
 
-        renderArenaCards();
-        const now = Date.now();
-        document.querySelectorAll(".arena-card-time[data-target]").forEach(timer => {
-            const startTime = toTimestamp(timer.dataset.target);
-            if (!Number.isFinite(startTime) || now >= startTime) return;
-            timer.textContent = formatCountdown(startTime - now);
-            timer.classList.remove("countdown-red");
-            timer.style.color = "var(--green)";
-        });
-    }
+    const now = Date.now();
+
+    document.querySelectorAll(".arena-card-time[data-target]").forEach(timer => {
+        const targetTime = toTimestamp(timer.dataset.target);
+
+        if (!Number.isFinite(targetTime)) return;
+
+        if (now >= targetTime) {
+            renderArenaCards(true);
+            return;
+        }
+
+        timer.textContent = formatCountdown(targetTime - now);
+    });
+}
 
     refreshAllMatches();
     renderArenaCards(true);
