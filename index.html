@@ -747,7 +747,7 @@
     }
 
     function formatVariant(variant) {
-        if (!variant || variant === "standard") return "Standard";
+        if (!variant || variant === "standard" || variant === "chess") return "Standard";
         if (variant === "chess960") return "Chess960";
         return variant.charAt(0).toUpperCase() + variant.slice(1);
     }
